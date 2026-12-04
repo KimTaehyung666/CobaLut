@@ -188,14 +188,34 @@ function applyToPixels(src, lut, intensity, exposureEV){
   var out = new Uint8ClampedArray(src.length);
   var gain = Math.pow(2, exposureEV || 0);
   var t = intensity == null ? 1 : intensity;
+  var fast = lut && lut.type === "3d" && lut.domainMin[0] === 0 && lut.domainMax[0] === 1;
+  var d = fast ? lut.data : null, size = fast ? lut.size : 0, sm1 = size - 1;
   for (var i = 0; i < src.length; i += 4){
     var r = clamp01(src[i]   / 255 * gain);
     var g = clamp01(src[i+1] / 255 * gain);
     var b = clamp01(src[i+2] / 255 * gain);
-    var s = lut ? sampleLUT(lut, r, g, b) : [r, g, b];
-    out[i]   = (r + (clamp01(s[0]) - r) * t) * 255;
-    out[i+1] = (g + (clamp01(s[1]) - g) * t) * 255;
-    out[i+2] = (b + (clamp01(s[2]) - b) * t) * 255;
+    var sr, sg, sb;
+    if (fast){
+      var x = r * sm1, y = g * sm1, z = b * sm1;
+      var x0 = Math.floor(x), y0 = Math.floor(y), z0 = Math.floor(z);
+      var x1 = Math.min(x0 + 1, sm1), y1 = Math.min(y0 + 1, sm1), z1 = Math.min(z0 + 1, sm1);
+      var fx = x - x0, fy = y - y0, fz = z - z0;
+      var i000 = ((z0*size + y0)*size + x0)*3, i100 = ((z0*size + y0)*size + x1)*3;
+      var i010 = ((z0*size + y1)*size + x0)*3, i110 = ((z0*size + y1)*size + x1)*3;
+      var i001 = ((z1*size + y0)*size + x0)*3, i101 = ((z1*size + y0)*size + x1)*3;
+      var i011 = ((z1*size + y1)*size + x0)*3, i111 = ((z1*size + y1)*size + x1)*3;
+      var w000=(1-fx)*(1-fy)*(1-fz), w100=fx*(1-fy)*(1-fz), w010=(1-fx)*fy*(1-fz), w110=fx*fy*(1-fz);
+      var w001=(1-fx)*(1-fy)*fz, w101=fx*(1-fy)*fz, w011=(1-fx)*fy*fz, w111=fx*fy*fz;
+      sr = d[i000]*w000+d[i100]*w100+d[i010]*w010+d[i110]*w110+d[i001]*w001+d[i101]*w101+d[i011]*w011+d[i111]*w111;
+      sg = d[i000+1]*w000+d[i100+1]*w100+d[i010+1]*w010+d[i110+1]*w110+d[i001+1]*w001+d[i101+1]*w101+d[i011+1]*w011+d[i111+1]*w111;
+      sb = d[i000+2]*w000+d[i100+2]*w100+d[i010+2]*w010+d[i110+2]*w110+d[i001+2]*w001+d[i101+2]*w101+d[i011+2]*w011+d[i111+2]*w111;
+    } else {
+      var smp = lut ? sampleLUT(lut, r, g, b) : [r, g, b];
+      sr = smp[0]; sg = smp[1]; sb = smp[2];
+    }
+    out[i]   = (r + (clamp01(sr) - r) * t) * 255;
+    out[i+1] = (g + (clamp01(sg) - g) * t) * 255;
+    out[i+2] = (b + (clamp01(sb) - b) * t) * 255;
     out[i+3] = src[i+3];
   }
   return out;
@@ -2227,22 +2247,43 @@ if (typeof document !== "undefined"){
       new ImageData(out, srcImageData.width, srcImageData.height), 0, 0);
   }
 
-  function renderAll(){
+  var cachedImg = null, cachedThumbData = null, cachedLargeData = null;
+  function ensureData(){
+    if (cachedImg !== state.img){
+      cachedThumbData = pixelsOf(scaledCanvas(state.img, 300));
+      cachedLargeData = pixelsOf(scaledCanvas(state.img, 640));
+      cachedImg = state.img;
+    }
+  }
+  function renderLarge(){
     if (!state.img) return;
+    ensureData();
+    var sel = state.luts.filter(function(x){ return x.id === state.selectedId; })[0] || state.luts[0];
+    if (!sel) return;
+    paint(largeCanvas, cachedLargeData, sel.lut);
+    document.getElementById("largeName").textContent =
+      state.showOriginal ? "Foto asli" : sel.lut.title;
+    document.getElementById("largeMeta").textContent =
+      sel.source + " · intensitas " + Math.round(state.intensity*100) + "%";
+  }
+  state._renderLarge = renderLarge;
+
+  function renderGrid(){
+    if (!state.img) return;
+    ensureData();
     var token = ++renderToken;
-    var thumbData = pixelsOf(scaledCanvas(state.img, 360));
-    var largeData = pixelsOf(scaledCanvas(state.img, 720));
     gridEl.innerHTML = "";
     var queue = state.luts.slice();
     function step(){
       if (token !== renderToken) return;
       var item = queue.shift();
-      if (!item){ renderLarge(largeData); return; }
+      if (!item) return;
       var card = document.createElement("button");
       card.type = "button";
+      card.dataset.id = item.id;
       card.className = "card" + (item.id === state.selectedId ? " selected" : "");
       var cv = document.createElement("canvas");
-      paint(cv, thumbData, item.lut);
+      paint(cv, cachedThumbData, item.lut);
       var cap = document.createElement("div"); cap.className = "cap";
       var nm = document.createElement("div"); nm.className = "name"; nm.textContent = item.lut.title;
       var meta = document.createElement("div"); meta.className = "meta mono";
@@ -2250,24 +2291,19 @@ if (typeof document !== "undefined"){
       cap.appendChild(nm); cap.appendChild(meta);
       card.appendChild(cv); card.appendChild(cap);
       card.addEventListener("click", function(){
-        state.selectedId = item.id; renderAll();
+        state.selectedId = item.id;
+        Array.prototype.forEach.call(gridEl.children, function(el){
+          el.classList.toggle("selected", el.dataset.id === item.id);
+        });
+        renderLarge();
         document.getElementById("largePanel").scrollIntoView({ behavior: "smooth", block: "nearest" });
       });
       gridEl.appendChild(card);
       setTimeout(step, 0);
     }
     step();
-    function renderLarge(data){
-      var sel = state.luts.filter(function(x){ return x.id === state.selectedId; })[0] || state.luts[0];
-      if (!sel) return;
-      paint(largeCanvas, data, sel.lut);
-      document.getElementById("largeName").textContent =
-        state.showOriginal ? "Foto asli" : sel.lut.title;
-      document.getElementById("largeMeta").textContent =
-        sel.source + " · intensitas " + Math.round(state.intensity*100) + "%";
-    }
-    state._renderLarge = function(){ renderLarge(largeData); };
   }
+  function renderAll(){ renderLarge(); renderGrid(); }
 
   function loadPhoto(src, name){
     var img = new Image();
@@ -2324,7 +2360,7 @@ if (typeof document !== "undefined"){
   });
 
   var debounce = null;
-  function schedule(){ clearTimeout(debounce); debounce = setTimeout(renderAll, 120); }
+  function schedule(){ renderLarge(); clearTimeout(debounce); debounce = setTimeout(renderGrid, 300); }
   document.getElementById("intensity").addEventListener("input", function(e){
     state.intensity = e.target.value / 100;
     document.getElementById("intensityOut").textContent = e.target.value + "%";
