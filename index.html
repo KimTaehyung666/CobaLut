@@ -230,6 +230,68 @@ var BUILTINS = [
   makeBuiltin("Film Kontras", function(r,g,b){
     var shadowCool = 0.03 * (1 - (r+g+b)/3);
     return saturate(sCurve(r,0.34), sCurve(g,0.34), sCurve(b+shadowCool,0.34), 1.05);
+  }),
+  makeBuiltin("Senja Emas", function(r,g,b){
+    return saturate(sCurve(r*1.14+0.02,0.16), sCurve(g*1.03,0.16), sCurve(b*0.78,0.16), 1.14);
+  }),
+  makeBuiltin("Kopi Susu", function(r,g,b){
+    function lift(x){ return 0.05 + x*0.9; }
+    return saturate(lift(r*1.07), lift(g*0.99), lift(b*0.9), 0.88);
+  }),
+  makeBuiltin("Hijau Teduh", function(r,g,b){
+    return saturate(sCurve(r*0.96,0.14), sCurve(g*1.07,0.14), sCurve(b*0.94,0.14), 1.06);
+  }),
+  makeBuiltin("Biru Malam", function(r,g,b){
+    return saturate(sCurve(r*0.9,0.22), sCurve(g*0.98,0.22), sCurve(b*1.13+0.02,0.22), 1.04);
+  }),
+  makeBuiltin("Hujan Kota", function(r,g,b){
+    function lift(x){ return 0.04 + x*0.9; }
+    return saturate(lift(r*0.97), lift(g*1.01), lift(b*1.08), 0.86);
+  }),
+  makeBuiltin("Kulit Natural", function(r,g,b){
+    return saturate(sCurve(r*1.04+0.01,0.1), sCurve(g*1.0,0.1), sCurve(b*0.96,0.1), 0.96);
+  }),
+  makeBuiltin("Cerah Bersih", function(r,g,b){
+    return saturate(sCurve(r*1.03+0.02,0.12), sCurve(g*1.03+0.02,0.12), sCurve(b*1.02+0.02,0.12), 1.1);
+  }),
+  makeBuiltin("Analog 90an", function(r,g,b){
+    function lift(x){ return 0.08 + x*0.86; }
+    return saturate(lift(r*1.08), lift(g*1.0), lift(b*0.88), 0.92);
+  }),
+  makeBuiltin("Pastel Lembut", function(r,g,b){
+    function lift(x){ return 0.1 + x*0.84; }
+    return saturate(lift(r*1.02), lift(g*1.0), lift(b*1.03), 0.72);
+  }),
+  makeBuiltin("Moody Gelap", function(r,g,b){
+    return saturate(sCurve(r*0.94,0.3), sCurve(g*0.97,0.3), sCurve(b*1.02,0.3), 0.88);
+  }),
+  makeBuiltin("Merah Bata", function(r,g,b){
+    return saturate(sCurve(r*1.12,0.2), sCurve(g*0.96,0.2), sCurve(b*0.88,0.2), 1.08);
+  }),
+  makeBuiltin("Langit Pagi", function(r,g,b){
+    return saturate(sCurve(r*1.0+0.02,0.12), sCurve(g*1.04+0.02,0.12), sCurve(b*1.1+0.03,0.12), 1.02);
+  }),
+  makeBuiltin("Sinema Tipis", function(r,g,b){
+    var l = (r+g+b)/3, shadow = 0.035*(1-l), high = 0.03*l;
+    return saturate(sCurve(r+high,0.24), sCurve(g+shadow*0.4,0.24), sCurve(b+shadow,0.24), 0.98);
+  }),
+  makeBuiltin("Vintage Coklat", function(r,g,b){
+    function lift(x){ return 0.06 + x*0.88; }
+    return saturate(lift(r*1.1), lift(g*0.98), lift(b*0.82), 0.8);
+  }),
+  makeBuiltin("Sepia Tua", function(r,g,b){
+    var l = 0.2126*r + 0.7152*g + 0.0722*b;
+    return [clamp01(l*1.12+0.03), clamp01(l*0.94+0.015), clamp01(l*0.72)];
+  }),
+  makeBuiltin("Hitam Putih Lembut", function(r,g,b){
+    var l = 0.2126*r + 0.7152*g + 0.0722*b;
+    var v = 0.05 + sCurve(l,0.12)*0.92;
+    return [v, v, v];
+  }),
+  makeBuiltin("Hitam Putih Kontras", function(r,g,b){
+    var l = 0.2126*r + 0.7152*g + 0.0722*b;
+    var v = sCurve(l,0.42);
+    return [v, v, v];
   })
 ];
 
