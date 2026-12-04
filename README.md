@@ -1,9 +1,10 @@
 # CobaLUT
 
-Preview banyak file LUT `.cube` sekaligus pada satu foto, langsung di browser.
+Preview banyak LUT sekaligus pada satu foto, langsung di browser.
 
+- 30 look bawaan, termasuk Hasselblad Vintage, Fujifilm F400, Sony A7III, Warm Cinematic, dan Kodak Portra 800
 - Pilih foto sendiri
-- Tambah banyak file `.cube` sekaligus
+- Tambah banyak file `.cube` atau PNG HALD sekaligus
 - Atur intensitas LUT dan exposure
 - Tahan tombol untuk melihat foto asli
 - Download hasil pilihan
